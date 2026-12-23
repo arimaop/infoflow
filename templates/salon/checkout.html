@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load shop_tags %}
+{% block title %}Оформление заказа{% endblock %}
+{% block body_attrs %}data-private{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Оформление заказа</h1><p class="muted">Шаг 1 из 2: данные для связи. На следующем шаге вы отправите заказ продавцу.</p></div>
+<div class="checkout-layout">
+    <form class="card form" method="post" novalidate>
+        {% csrf_token %}
+        {% include "salon/includes/fields.html" %}
+        <button class="btn btn-primary btn-lg" type="submit">Оформить заказ</button>
+    </form>
+    <aside class="card summary">
+        <h3>Состав заказа</h3>
+        {% for line in lines %}<div class="price-row"><span>{{ line.obj.name }} × {{ line.quantity }}</span><span>{{ line.total|money }}</span></div>{% endfor %}
+        <div class="price-row big"><span>Итого</span><span class="price">{{ total|money }}</span></div>
+        <p class="muted small">Оплата при получении или по договорённости с продавцом.</p>
+        <a class="btn btn-ghost btn-block" href="{% url 'salon:cart' %}">← Назад в корзину</a>
+    </aside>
+</div>
+{% endblock %}

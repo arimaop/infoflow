@@ -1,0 +1,24 @@
+{% load shop_tags %}
+<article class="card product">
+    <a class="product-photo" href="{% url 'salon:product' product.id %}">
+        <img src="{{ product.photo_url }}" alt="{{ product.name }}" loading="lazy">
+        <span class="badge badge-{{ product.condition|lower }}">{{ product.get_condition_display }}</span>
+    </a>
+    <div class="product-body">
+        <a class="product-name" href="{% url 'salon:product' product.id %}">{{ product.name }}</a>
+        <p class="muted">{{ product.tagline }}</p>
+        {% if product.defects %}<p class="defect-mark">Есть замечания по состоянию</p>{% endif %}
+        <div class="price-row">
+            <span class="price">{{ product.price|money }}</span>
+            {% if product.in_stock %}<span class="stock ok">В наличии</span>{% else %}<span class="stock no">Нет в наличии</span>{% endif %}
+        </div>
+        <div class="product-actions">
+            <form method="post" action="{% url 'salon:cart_add_product' product.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="btn btn-primary" type="submit" {% if not product.in_stock %}disabled{% endif %}>В корзину</button>
+            </form>
+            <a class="btn btn-ghost" href="{% url 'salon:product' product.id %}">Подробнее</a>
+        </div>
+    </div>
+</article>

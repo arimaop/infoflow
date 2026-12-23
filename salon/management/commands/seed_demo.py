@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -19,6 +20,10 @@ class Command(BaseCommand):
     help = "Заполняет базу демо-данными салона связи BlueLine."
 
     def handle(self, *args, **options):
+        user_model = get_user_model()
+        if not user_model.objects.filter(username="admin").exists():
+            user_model.objects.create_superuser("admin", "admin@blueline.local", "admin123")
+
         categories = {}
         for order, (name, slug) in enumerate(
             [
@@ -183,6 +188,32 @@ class Command(BaseCommand):
             product_map[obj.sku] = obj
             item["category"] = slug
 
+        texts = {
+            "IP16P-256-NT": "Титановый корпус, чип A18 Pro, камера с 5-кратным оптическим зумом и разъём USB-C. Запечатанный комплект.",
+            "IP16-128-BK": "Чип A18, двойная камера 48 Мп, кнопка действия и USB-C. Запечатанный комплект.",
+            "IP15-128-BL-R": "Восстановленный iPhone 15: прошёл диагностику дисплея, камер, Face ID и модемов связи.",
+            "MBA13-M3-256": "Лёгкий ноутбук на чипе M3 с дисплеем 13,6 дюйма. Подходит для учёбы и работы.",
+            "MBP14-M3-512": "Дисплей Liquid Retina XDR 14 дюймов и чип M3 для монтажа, разработки и тяжёлых задач.",
+            "IPAD-AIR-M2": "Планшет на чипе M2 с дисплеем 11 дюймов и поддержкой Apple Pencil Pro.",
+            "WATCH-S10-46": "Крупный дисплей, уведомления, тренировки и контроль здоровья.",
+            "APP2-USB-C": "Активное шумоподавление, прозрачный режим, футляр с разъёмом USB-C.",
+            "MAGSAFE-CH": "Беспроводная магнитная зарядка для iPhone.",
+            "USBC-CABLE": "Плетёный кабель USB-C — USB-C длиной 1 метр.",
+        }
+        defects = {
+            "IP15-128-BL-R": "Лёгкие потёртости на рамке, мелкая царапина на задней крышке. Аккумулятор 92%. Дисплей без дефектов.",
+        }
+        for sku, product in product_map.items():
+            changed = []
+            if not product.description and sku in texts:
+                product.description = texts[sku]
+                changed.append("description")
+            if not product.defects and sku in defects:
+                product.defects = defects[sku]
+                changed.append("defects")
+            if changed:
+                product.save(update_fields=changed + ["updated_at"])
+
         anna, _ = Employee.objects.update_or_create(
             full_name="Анна Крылова",
             defaults={"role": "Старший консультант", "phone": "+7 495 120-16-00", "is_active": True},
@@ -221,6 +252,9 @@ class Command(BaseCommand):
             (marina, Order.Status.CANCELLED, Order.Source.SITE, now - timezone.timedelta(days=8), "USBC-CABLE", 2),
         ]
 
+        # демо-заказы создаются только в пустой базе, чтобы повторный запуск их не дублировал
+        if Order.objects.exists():
+            order_specs = []
         for customer, status, source, created_at, sku, qty in order_specs:
             product = product_map[sku]
             order, _ = Order.objects.update_or_create(

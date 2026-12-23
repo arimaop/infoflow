@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .admin_forms import OrderItemInlineForm, ProductAdminForm, ServiceAdminForm
+from .services import adjust_stock_for_status
 from .models import (
     Category,
     Customer,
@@ -57,8 +58,9 @@ class CategoryAdmin(AdminRowNumberMixin, AdminEditLinkMixin, admin.ModelAdmin):
 class OrderItemInline(admin.TabularInline):
     model = OrderItem
     form = OrderItemInlineForm
-    extra = 1
-    autocomplete_fields = ("product",)
+    extra = 0
+    fields = ("product", "service", "quantity", "unit_price", "note")
+    autocomplete_fields = ("product", "service")
 
 
 @admin.register(Product)
@@ -67,6 +69,7 @@ class ProductAdmin(AdminRowNumberMixin, AdminEditLinkMixin, admin.ModelAdmin):
     save_on_top = True
     list_display = (
         "row_number",
+        "photo_preview",
         "name",
         "sku",
         "category",
@@ -78,20 +81,32 @@ class ProductAdmin(AdminRowNumberMixin, AdminEditLinkMixin, admin.ModelAdmin):
     )
     list_display_links = ("row_number", "name")
     list_filter = ("category", "condition", "is_active", "is_featured")
-    search_fields = ("name", "sku", "tagline", "color")
-    readonly_fields = ("updated_at",)
+    search_fields = ("name", "sku", "tagline", "color", "defects")
+    readonly_fields = ("updated_at", "photo_preview")
     autocomplete_fields = ("category",)
     fieldsets = (
         (None, {"fields": ("category", "name", "sku", "tagline", "description")}),
+        ("Фото и состояние", {"fields": ("photo_preview", "photo", "defects")}),
         ("Характеристики", {"fields": ("storage", "color", "year", "condition")}),
         ("Цены и склад", {"fields": ("purchase_price", "price", "stock")}),
         ("Витрина", {"fields": ("is_featured", "is_active", "updated_at")}),
     )
 
+    @admin.display(description="Фото")
+    def photo_preview(self, obj):
+        if not obj.pk:
+            return "—"
+        return format_html(
+            '<img src="{}" alt="" style="height:56px;width:56px;object-fit:contain;background:#fff;'
+            'border:1px solid #e3e7ef;border-radius:8px">',
+            obj.photo_url,
+        )
+
 
 @admin.register(Customer)
 class CustomerAdmin(AdminRowNumberMixin, AdminEditLinkMixin, admin.ModelAdmin):
-    list_display = ("row_number", "full_name", "phone", "email", "city", "edit_link")
+    list_display = ("row_number", "full_name", "phone", "email", "city", "user", "edit_link")
+    autocomplete_fields = ("user",)
     list_display_links = ("row_number", "full_name")
     search_fields = ("full_name", "phone", "email")
 
@@ -115,6 +130,7 @@ class OrderAdmin(AdminRowNumberMixin, AdminEditLinkMixin, admin.ModelAdmin):
         "customer",
         "status",
         "source",
+        "delivery_method",
         "total_display",
         "edit_link",
     )
@@ -127,6 +143,12 @@ class OrderAdmin(AdminRowNumberMixin, AdminEditLinkMixin, admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("customer").prefetch_related("items")
+
+    def save_model(self, request, obj, form, change):
+        if change and "status" in form.changed_data:
+            old_status = Order.objects.values_list("status", flat=True).get(pk=obj.pk)
+            adjust_stock_for_status(obj, old_status, obj.status)
+        super().save_model(request, obj, form, change)
 
     @admin.display(description="Сумма, ₽")
     def total_display(self, obj):

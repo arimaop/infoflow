@@ -1,67 +1,21 @@
 {% extends "base.html" %}
-
-{% block title %}Аналитика — BlueLine{% endblock %}
-{% block header_title %}Аналитика{% endblock %}
-{% block header_subtitle %}KPI салона по заказам, выручке и категориям Apple.{% endblock %}
-
+{% block title %}Аналитика{% endblock %}
+{% block body_attrs %}data-private{% endblock %}
 {% block content %}
-<section class="section">
-    <div class="section-header">
-        <div>
-            <h2 class="section-title">Показатели салона</h2>
-            <p class="section-subtitle">
-                Цифры считаются из заказов и позиций. Отменённые продажи в выручку не входят.
-            </p>
-        </div>
-        <div class="section-tags">
-            <span class="tag tag-soft">Sales</span>
-            <span class="tag tag-soft">Margin mix</span>
-        </div>
+<div class="page-head"><h1>Аналитика</h1><p class="muted">Отменённые заказы в выручку не входят.</p></div>
+<div class="grid">
+    {% for k in kpis %}<div class="card kpi"><p class="muted">{{ k.label }}</p><b>{{ k.value }}</b><p class="muted small">{{ k.hint }}</p></div>{% endfor %}
+</div>
+<div class="grid grid-2">
+    <div class="card text-block">
+        <h3>Выручка по категориям</h3>
+        {% for a in allocations %}<div class="bar-row"><span>{{ a.name }}</span><div class="bar"><i style="width: {{ a.pct }}%"></i></div><span>{{ a.pct }}%</span></div>
+        {% empty %}<p class="muted">Пока нет продаж.</p>{% endfor %}
     </div>
-
-    <div class="kpi-grid">
-        {% for k in kpis %}
-            <div class="kpi card">
-                <div class="kpi-label">{{ k.label }}</div>
-                <div class="kpi-value">{{ k.value }}</div>
-                <div class="kpi-hint">{{ k.hint }}</div>
-            </div>
-        {% endfor %}
+    <div class="card text-block">
+        <h3>Статусы заказов</h3>
+        <ul>{% for row in status_counts %}<li>{{ row.label }} — {{ row.total }}</li>{% empty %}<li>Заказов ещё нет.</li>{% endfor %}</ul>
+        <ul class="muted small">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul>
     </div>
-
-    <div class="section-columns" style="margin-top: 14px;">
-        <div class="section-col">
-            <h3 class="section-title" style="font-size: 16px; margin-bottom: 8px;">Выручка по категориям</h3>
-            <div class="allocation">
-                {% for a in allocations %}
-                    <div class="allocation-row allocation-row-wide">
-                        <div>{{ a.name }}</div>
-                        <div class="allocation-bar">
-                            <div class="allocation-bar-fill" style="width: {{ a.pct }}%"></div>
-                        </div>
-                        <div class="muted">{{ a.pct }}%</div>
-                    </div>
-                {% empty %}
-                    <p class="muted">Пока нет продаж для распределения.</p>
-                {% endfor %}
-            </div>
-        </div>
-        <div class="section-col">
-            <h3 class="section-title" style="font-size: 16px; margin-bottom: 8px;">Статусы заказов</h3>
-            <ul class="list">
-                {% for row in status_counts %}
-                    <li>{{ row.label }} — {{ row.total }}</li>
-                {% empty %}
-                    <li>Заказов ещё нет.</li>
-                {% endfor %}
-            </ul>
-            <h3 class="section-title" style="font-size: 16px; margin: 16px 0 8px;">Заметки</h3>
-            <ul class="list">
-                {% for n in notes %}
-                    <li>{{ n }}</li>
-                {% endfor %}
-            </ul>
-        </div>
-    </div>
-</section>
+</div>
 {% endblock %}

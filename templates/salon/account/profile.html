@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load shop_tags %}
+{% block title %}Личный кабинет{% endblock %}
+{% block body_attrs %}data-private{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Личный кабинет</h1><p class="muted">{{ customer.full_name }} · логин {{ user.username }}</p></div>
+<div class="checkout-layout">
+    <div>
+        <h2>Мои заказы</h2>
+        {% for order in orders %}
+        <a class="card order-card" href="{% url 'salon:order_detail' order.number %}">
+            <div><b>{{ order.number }}</b><p class="muted">{{ order.created_at|date:"d.m.Y H:i" }}</p></div>
+            <div class="order-items">{% for item in order.items.all %}{{ item.title }} × {{ item.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+            <span class="badge badge-{{ order.status|lower }}">{{ order.get_status_display }}</span>
+            <span class="cart-sum">{{ order.total|money }}</span>
+        </a>
+        {% empty %}
+        <div class="card empty-box"><p class="muted">Заказов пока нет.</p><a class="btn btn-primary" href="{% url 'salon:catalog' %}">Выбрать товар</a></div>
+        {% endfor %}
+    </div>
+    <aside class="card summary">
+        <h3>Мои данные</h3>
+        <form class="form" method="post">
+            {% csrf_token %}
+            {% include "salon/includes/fields.html" %}
+            <button class="btn btn-primary btn-block" type="submit">Сохранить</button>
+        </form>
+        <a class="btn btn-ghost btn-block" href="{% url 'salon:password' %}">Сменить пароль</a>
+    </aside>
+</div>
+{% endblock %}

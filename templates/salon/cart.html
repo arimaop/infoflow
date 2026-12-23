@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load shop_tags %}
+{% block title %}Корзина{% endblock %}
+{% block body_attrs %}data-private{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Корзина</h1></div>
+{% if lines %}
+<div class="checkout-layout">
+    <div>
+        {% for line in lines %}
+        <div class="card cart-line">
+            {% if line.kind == "product" %}
+                <img src="{{ line.obj.photo_url }}" alt="">
+            {% else %}<span class="service-icon">Услуга</span>{% endif %}
+            <div class="cart-info">
+                {% if line.kind == "product" %}
+                    <a class="product-name" href="{% url 'salon:product' line.obj.id %}">{{ line.obj.name }}</a>
+                    <p class="muted">{{ line.obj.get_condition_display }} · арт. {{ line.obj.sku }}</p>
+                    {% if line.obj.defects %}<p class="defect-mark">{{ line.obj.defects }}</p>{% endif %}
+                {% else %}
+                    <span class="product-name">{{ line.obj.name }}</span>
+                    {% if line.note %}<p class="muted">{{ line.note }}</p>{% endif %}
+                {% endif %}
+                {% if line.problem %}<p class="error">{{ line.problem }}</p>{% endif %}
+            </div>
+            <div class="cart-qty">
+                {% if line.kind == "product" %}
+                <form method="post" action="{% url 'salon:cart_update' line.key %}">
+                    {% csrf_token %}
+                    <input type="number" name="quantity" value="{{ line.quantity }}" min="1" max="{{ line.obj.stock }}" aria-label="Количество" onchange="this.form.submit()">
+                    <noscript><button class="btn btn-ghost">OK</button></noscript>
+                </form>
+                {% else %}<span>1 услуга</span>{% endif %}
+            </div>
+            <div class="cart-sum">{{ line.total|money }}</div>
+            <form method="post" action="{% url 'salon:cart_remove' line.key %}">
+                {% csrf_token %}<button class="btn btn-text danger" type="submit">Удалить</button>
+            </form>
+        </div>
+        {% endfor %}
+        <form method="post" action="{% url 'salon:cart_clear' %}">{% csrf_token %}<button class="btn btn-text" type="submit">Очистить корзину</button></form>
+    </div>
+    <aside class="card summary">
+        <h3>Ваш заказ</h3>
+        <div class="price-row"><span>Позиций</span><span>{{ cart_count }}</span></div>
+        <div class="price-row big"><span>Итого</span><span class="price">{{ total|money }}</span></div>
+        {% if has_problems %}<p class="error">Исправьте количество, чтобы продолжить.</p>
+        {% else %}<a class="btn btn-primary btn-lg btn-block" href="{% url 'salon:checkout' %}">Оформить заказ</a>{% endif %}
+        {% if not user.is_authenticated %}<p class="muted small">Для оформления нужно войти или зарегистрироваться. Корзина сохранится.</p>{% endif %}
+        <a class="btn btn-ghost btn-block" href="{% url 'salon:catalog' %}">Продолжить покупки</a>
+    </aside>
+</div>
+{% else %}
+<div class="card empty-box">
+    <h2>Корзина пуста</h2>
+    <p class="muted">Добавьте устройства из каталога или услуги салона.</p>
+    <a class="btn btn-primary" href="{% url 'salon:catalog' %}">В каталог</a>
+    {% if user.is_authenticated %}<a class="btn btn-ghost" href="{% url 'salon:profile' %}">Мои заказы</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

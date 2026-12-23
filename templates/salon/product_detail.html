@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load shop_tags %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+<nav class="crumbs">
+    <a href="{% url 'salon:catalog' %}">Каталог</a> /
+    <a href="{% url 'salon:catalog' %}?category={{ product.category.slug }}">{{ product.category.name }}</a> /
+    <span>{{ product.name }}</span>
+</nav>
+<section class="detail">
+    <div class="card detail-photo"><img src="{{ product.photo_url }}" alt="{{ product.name }}"></div>
+    <div>
+        <span class="badge badge-{{ product.condition|lower }}">{{ product.get_condition_display }}</span>
+        <h1>{{ product.name }}</h1>
+        <p class="muted">Артикул {{ product.sku }}{% if product.tagline %} · {{ product.tagline }}{% endif %}</p>
+        <div class="price-row big">
+            <span class="price">{{ product.price|money }}</span>
+            {% if product.in_stock %}<span class="stock ok">В наличии: {{ product.stock }} шт.</span>{% else %}<span class="stock no">Нет в наличии</span>{% endif %}
+        </div>
+        {% if product.in_stock %}
+        <form class="buy" method="post" action="{% url 'salon:cart_add_product' product.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <label>Количество <input type="number" name="quantity" value="1" min="1" max="{{ product.stock }}" required></label>
+            <button class="btn btn-primary btn-lg" type="submit">Добавить в корзину</button>
+            <a class="btn btn-ghost btn-lg" href="{% url 'salon:cart' %}">Перейти в корзину</a>
+        </form>
+        {% endif %}
+        <div class="card condition-box {% if product.defects %}has-defects{% endif %}">
+            <h3>Состояние и дефекты</h3>
+            {% if product.defects %}<p>{{ product.defects|linebreaksbr }}</p>
+            {% elif product.condition == "NEW" %}<p>Новое устройство, дефектов нет.</p>
+            {% else %}<p>Дефекты не отмечены. Уточните подробности у продавца перед покупкой.</p>{% endif %}
+        </div>
+        <dl class="specs">
+            <dt>Категория</dt><dd>{{ product.category.name }}</dd>
+            {% if product.storage %}<dt>Память</dt><dd>{{ product.storage }}</dd>{% endif %}
+            {% if product.color %}<dt>Цвет</dt><dd>{{ product.color }}</dd>{% endif %}
+            {% if product.year %}<dt>Год модели</dt><dd>{{ product.year }}</dd>{% endif %}
+            <dt>Гарантия салона</dt><dd>{% if product.condition == "NEW" %}12 месяцев{% else %}6 месяцев{% endif %}</dd>
+        </dl>
+    </div>
+</section>
+{% if product.description %}
+<section class="card text-block"><h2>Описание</h2><p>{{ product.description|linebreaksbr }}</p></section>
+{% endif %}
+{% if related %}
+<section><h2>Похожие товары</h2><div class="grid">{% for product in related %}{% include "salon/includes/product_card.html" %}{% endfor %}</div></section>
+{% endif %}
+{% endblock %}

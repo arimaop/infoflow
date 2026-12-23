@@ -1,7 +1,17 @@
 from decimal import Decimal
+from functools import lru_cache
 
+from django.conf import settings
+from django.contrib.staticfiles import finders
+from django.core.validators import FileExtensionValidator
 from django.db import models
+from django.templatetags.static import static
 from django.utils import timezone
+
+
+@lru_cache(maxsize=256)
+def _static_exists(path: str) -> bool:
+    return bool(finders.find(path))
 
 
 class Category(models.Model):
@@ -34,6 +44,18 @@ class Product(models.Model):
     sku = models.CharField("Артикул", max_length=32, unique=True)
     tagline = models.CharField("Краткое описание", max_length=200, blank=True)
     description = models.TextField("Описание", blank=True)
+    photo = models.FileField(
+        "Фото",
+        upload_to="products/",
+        blank=True,
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp", "svg"])],
+        help_text="Фото устройства на белом фоне (jpg, png, webp или svg). Если не загружено, показывается изображение по умолчанию.",
+    )
+    defects = models.TextField(
+        "Состояние и дефекты",
+        blank=True,
+        help_text="Например: «Мелкие царапины на задней крышке, АКБ 92%». Показывается покупателю на карточке товара.",
+    )
 
     storage = models.CharField("Память", max_length=32, blank=True)
     color = models.CharField("Цвет", max_length=48, blank=True)
@@ -66,6 +88,20 @@ class Product(models.Model):
         return f"{self.name} ({self.sku})"
 
     @property
+    def photo_url(self) -> str:
+        """Фото из админки или изображение по умолчанию (по артикулу, затем по категории)."""
+        if self.photo:
+            return self.photo.url
+        by_sku = f"images/products/{self.sku.lower()}.svg"
+        if _static_exists(by_sku):
+            return static(by_sku)
+        return static(f"images/products/cat-{self.category.slug}.svg")
+
+    @property
+    def in_stock(self) -> bool:
+        return self.is_active and self.stock > 0
+
+    @property
     def margin(self) -> Decimal:
         return self.price - self.purchase_price
 
@@ -79,6 +115,14 @@ class Product(models.Model):
 
 
 class Customer(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="customer_profile",
+        verbose_name="Учётная запись",
+    )
     full_name = models.CharField("ФИО", max_length=160)
     phone = models.CharField("Телефон", max_length=32)
     email = models.EmailField("Email", blank=True)
@@ -121,6 +165,10 @@ class Order(models.Model):
         SITE = "SITE", "Сайт"
         SALON = "SALON", "Салон"
 
+    class Delivery(models.TextChoices):
+        PICKUP = "PICKUP", "Самовывоз из салона"
+        COURIER = "COURIER", "Курьером"
+
     number = models.CharField("Номер", max_length=20, blank=True, unique=True)
     customer = models.ForeignKey(
         Customer,
@@ -148,6 +196,13 @@ class Order(models.Model):
         choices=Source.choices,
         default=Source.SITE,
     )
+    delivery_method = models.CharField(
+        "Получение",
+        max_length=16,
+        choices=Delivery.choices,
+        default=Delivery.PICKUP,
+    )
+    address = models.CharField("Адрес доставки", max_length=240, blank=True)
     comment = models.CharField("Комментарий", max_length=240, blank=True)
     created_at = models.DateTimeField("Создан", default=timezone.now)
 
@@ -169,6 +224,10 @@ class Order(models.Model):
     def total(self) -> Decimal:
         return sum((item.line_total for item in self.items.all()), Decimal("0"))
 
+    @property
+    def can_cancel(self) -> bool:
+        return self.status == self.Status.NEW
+
 
 class OrderItem(models.Model):
     order = models.ForeignKey(
@@ -182,16 +241,48 @@ class OrderItem(models.Model):
         on_delete=models.PROTECT,
         related_name="order_items",
         verbose_name="Товар",
+        null=True,
+        blank=True,
+    )
+    service = models.ForeignKey(
+        "Service",
+        on_delete=models.PROTECT,
+        related_name="order_items",
+        verbose_name="Услуга",
+        null=True,
+        blank=True,
     )
     quantity = models.PositiveIntegerField("Количество", default=1)
     unit_price = models.DecimalField("Цена на момент продажи, ₽", max_digits=12, decimal_places=2)
+    note = models.CharField("Пожелание", max_length=240, blank=True)
 
     class Meta:
         verbose_name = "Позиция заказа"
         verbose_name_plural = "Позиции заказов"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(product__isnull=False, service__isnull=True)
+                    | models.Q(product__isnull=True, service__isnull=False)
+                ),
+                name="orderitem_product_xor_service",
+            )
+        ]
 
     def __str__(self) -> str:
-        return f"{self.product.name} × {self.quantity}"
+        return f"{self.title} × {self.quantity}"
+
+    @property
+    def title(self) -> str:
+        if self.product_id:
+            return self.product.name
+        if self.service_id:
+            return self.service.name
+        return "—"
+
+    @property
+    def is_service(self) -> bool:
+        return self.service_id is not None
 
     @property
     def line_total(self) -> Decimal:

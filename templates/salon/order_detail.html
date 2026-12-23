@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load shop_tags %}
+{% block title %}Заказ {{ order.number }}{% endblock %}
+{% block body_attrs %}data-private{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'salon:profile' %}">← Мои заказы</a></nav>
+<div class="page-head">
+    <h1>Заказ {{ order.number }}</h1>
+    <p><span class="badge badge-{{ order.status|lower }}">{{ order.get_status_display }}</span> <span class="muted">от {{ order.created_at|date:"d.m.Y H:i" }}</span></p>
+</div>
+{% if is_new %}<div class="flash flash-success">Заказ сохранён, товар зарезервирован. Остался один шаг: отправьте заказ продавцу.</div>{% endif %}
+<div class="checkout-layout">
+    <div>
+        <div class="card">
+            {% for item in items %}
+            <div class="order-row">
+                {% if item.product %}<img src="{{ item.product.photo_url }}" alt="">{% else %}<span class="service-icon">Услуга</span>{% endif %}
+                <div class="cart-info"><b>{{ item.title }}</b>{% if item.note %}<p class="muted">{{ item.note }}</p>{% endif %}</div>
+                <span>× {{ item.quantity }}</span>
+                <span class="cart-sum">{{ item.line_total|money }}</span>
+            </div>
+            {% endfor %}
+            <div class="price-row big total-row"><span>Итого</span><span class="price">{{ order.total|money }}</span></div>
+            <p class="muted">Получение: {{ order.get_delivery_method_display }}{% if order.address %}, {{ order.address }}{% endif %}</p>
+        </div>
+    </div>
+    {% if order.status != "CANCELLED" and order.status != "ISSUED" %}
+    <aside class="card summary contact">
+        <h3>Отправить заказ продавцу</h3>
+        <p class="muted small">Заказ уже виден продавцу в системе под номером {{ order.number }}. Напишите или позвоните, чтобы договориться об оплате и получении.</p>
+        {% if links.vk %}<a class="btn btn-vk btn-lg btn-block" href="{{ links.vk }}" target="_blank" rel="noopener" data-copy="order-text">Написать во ВКонтакте</a>
+        <p class="muted small">Текст заказа скопируется сам — вставьте его в чат (Ctrl+V или «Вставить»).</p>{% endif %}
+        {% if links.whatsapp %}<a class="btn btn-wa btn-block" href="{{ links.whatsapp }}" target="_blank" rel="noopener">Отправить в WhatsApp</a>{% endif %}
+        {% if links.tel %}<a class="btn btn-primary btn-block" href="{{ links.tel }}">Позвонить {{ shop.phone }}</a>{% endif %}
+        {% if links.sms %}<a class="btn btn-ghost btn-block" href="{{ links.sms }}">Отправить SMS</a>{% endif %}
+        <textarea id="order-text" rows="9" readonly>{{ message }}</textarea>
+        <button class="btn btn-ghost btn-block" type="button" data-copy="order-text">Скопировать текст заказа</button>
+        <p class="stock ok" id="copy-done" hidden>Скопировано</p>
+        {% if order.can_cancel %}
+        <form method="post" action="{% url 'salon:order_cancel' order.number %}" onsubmit="return confirm('Отменить заказ?')">
+            {% csrf_token %}<button class="btn btn-text danger" type="submit">Отменить заказ</button>
+        </form>
+        {% endif %}
+    </aside>
+    {% endif %}
+</div>
+{% endblock %}

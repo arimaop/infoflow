@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import logout
 from django.shortcuts import redirect
-from django.urls import path
+from django.urls import path, reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -20,7 +20,9 @@ def _no_store_response(response):
 def admin_logout_view(request):
     logout(request)
     request.session.flush()
-    return _no_store_response(redirect("/"))
+    response = _no_store_response(redirect("/"))
+    response["Clear-Site-Data"] = '"cache"'
+    return response
 
 
 @never_cache
@@ -50,3 +52,11 @@ def register_admin_auth_urls():
         return custom_urls + original_get_urls()
 
     admin.site.get_urls = get_urls
+
+
+@never_cache
+def admin_login_view(request):
+    """Страница входа Jazzmin не передаёт next: без него после входа открывалась бы не админка."""
+    if request.method == "GET" and "next" not in request.GET:
+        return redirect(f"{request.path}?next={reverse('admin:index')}")
+    return admin.site.login(request)

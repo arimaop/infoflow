@@ -1,82 +1,104 @@
-{% load static %}
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>{% block title %}BlueLine — салон связи{% endblock %}</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Салон связи{% endblock %} — {{ shop.brand }}</title>
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
-<body>
-<div class="page">
-    <aside class="sidebar">
-        <div class="logo">
-            <span class="logo-mark">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                    <rect x="6" y="3" width="12" height="18" rx="3" fill="currentColor"/>
-                    <rect x="9" y="6" width="6" height="9" rx="1" fill="#0b3a82"/>
-                </svg>
-            </span>
-            <span class="logo-text">Blue<span>Line</span></span>
-        </div>
-        <nav class="nav">
-            <a href="{% url 'salon:catalog' %}" class="nav-item {% if request.resolver_match.url_name == 'catalog' %}nav-item-active{% endif %}">
-                <span class="nav-dot"></span>
-                Витрина
-            </a>
-            <div class="nav-section-title">Салон</div>
-            <a href="{% url 'salon:services' %}" class="nav-item {% if request.resolver_match.url_name == 'services' %}nav-item-active{% endif %}">
-                <span class="nav-dot"></span>
-                Услуги
-            </a>
-            <a href="{% url 'salon:orders' %}" class="nav-item {% if request.resolver_match.url_name == 'orders' %}nav-item-active{% endif %}">
-                <span class="nav-dot"></span>
-                Заказы
-            </a>
-            <a href="{% url 'salon:warehouse' %}" class="nav-item {% if request.resolver_match.url_name == 'warehouse' %}nav-item-active{% endif %}">
-                <span class="nav-dot"></span>
-                Склад
-            </a>
-            <a href="{% url 'salon:analytics' %}" class="nav-item {% if request.resolver_match.url_name == 'analytics' %}nav-item-active{% endif %}">
-                <span class="nav-dot"></span>
-                Аналитика
-            </a>
-            <a href="{% url 'salon:about' %}" class="nav-item {% if request.resolver_match.url_name == 'about' %}nav-item-active{% endif %}">
-                <span class="nav-dot"></span>
-                О компании
-            </a>
-        </nav>
-        <div class="sidebar-footer">
-            <a href="/admin/" class="btn btn-primary sidebar-admin-link">Админ-панель</a>
-            <div class="sidebar-subcaption">Jazzmin · вход администратора</div>
-        </div>
-    </aside>
-
-    <main class="content">
-        <header class="topbar">
-            <div class="topbar-titles">
-                <h1 class="topbar-title">{% block header_title %}Салон связи BlueLine{% endblock %}</h1>
-                <p class="topbar-subtitle">
-                    {% block header_subtitle %}ИП по ресейлу техники Apple: витрина, склад, услуги и учёт продаж.{% endblock %}
-                </p>
-            </div>
-        </header>
-
-        <section class="content-inner">
-            {% if messages %}
-                <div class="flash-list">
-                    {% for message in messages %}
-                        <div class="flash flash-{{ message.tags|default:'info' }}">{{ message }}</div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-            {% block content %}{% endblock %}
-        </section>
-
-        <footer class="footer">
-            <span>ИП BlueLine · Django + SQLite · курсовая: информационная система салона связи</span>
-        </footer>
-    </main>
+<body {% block body_attrs %}{% endblock %}>
+{% with page=request.resolver_match.url_name %}
+<div class="topline">
+    <div class="wrap topline-in">
+        <span>{{ shop.address }} · {{ shop.hours }}</span>
+        <a href="tel:{{ shop.phone|cut:' '|cut:'('|cut:')'|cut:'-' }}">{{ shop.phone }}</a>
+    </div>
 </div>
+<header class="header">
+    <div class="wrap header-in">
+        <a class="logo" href="{% url 'salon:catalog' %}"><span class="logo-mark"></span><span>Blue<b>Line</b></span></a>
+        <nav class="nav">
+            <a href="{% url 'salon:catalog' %}" class="{% if page == 'catalog' or page == 'product' %}active{% endif %}">Каталог</a>
+            <a href="{% url 'salon:services' %}" class="{% if page == 'services' %}active{% endif %}">Услуги</a>
+            <a href="{% url 'salon:delivery' %}" class="{% if page == 'delivery' %}active{% endif %}">Оплата и доставка</a>
+            <a href="{% url 'salon:about' %}" class="{% if page == 'about' %}active{% endif %}">О компании</a>
+        </nav>
+        <div class="actions">
+            {% if user.is_authenticated %}
+                <a class="btn btn-ghost" href="{% url 'salon:profile' %}">Мой кабинет</a>
+                <form method="post" action="{% url 'salon:logout' %}">
+                    {% csrf_token %}<button class="btn btn-text" type="submit">Выйти</button>
+                </form>
+            {% else %}
+                <a class="btn btn-ghost" href="{% url 'salon:login' %}">Войти</a>
+            {% endif %}
+            <a class="btn btn-cart {% if page == 'cart' %}active{% endif %}" href="{% url 'salon:cart' %}">
+                Корзина <span class="count">{{ cart_count }}</span>
+            </a>
+        </div>
+    </div>
+    {% if user.is_staff %}
+    <div class="staffbar">
+        <div class="wrap">
+            <span>Для сотрудников:</span>
+            <a href="{% url 'salon:warehouse' %}">Склад</a>
+            <a href="{% url 'salon:analytics' %}">Аналитика</a>
+            <a href="{% url 'admin:index' %}">Админ-панель</a>
+        </div>
+    </div>
+    {% endif %}
+</header>
+
+<main class="wrap main">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="flash flash-{{ message.tags|default:'info' }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+    <div class="wrap footer-grid">
+        <div>
+            <div class="logo logo-light"><span class="logo-mark"></span><span>Blue<b>Line</b></span></div>
+            <p>Салон связи: новая и восстановленная техника, настройка и сервис. Гарантия салона до 12 месяцев.</p>
+        </div>
+        <div>
+            <h4>Покупателям</h4>
+            <a href="{% url 'salon:catalog' %}">Каталог</a>
+            <a href="{% url 'salon:services' %}">Услуги</a>
+            <a href="{% url 'salon:delivery' %}">Оплата, доставка, гарантия</a>
+            <a href="{% url 'salon:profile' %}">Личный кабинет</a>
+        </div>
+        <div>
+            <h4>Контакты</h4>
+            <span>{{ shop.phone }}</span>
+            <span>{{ shop.email }}</span>
+            <a href="{{ shop.vk_url }}" target="_blank" rel="noopener">Мы во ВКонтакте</a>
+            <span>{{ shop.address }}</span>
+        </div>
+        <div>
+            <h4>Правовая информация</h4>
+            <a href="{% url 'salon:legal' %}">Публичная оферта</a>
+            <a href="{% url 'salon:legal' %}#privacy">Персональные данные</a>
+            <a href="{% url 'salon:legal' %}#rights">Защита прав и патент</a>
+            <a href="{% url 'admin:index' %}">Вход для сотрудников</a>
+        </div>
+    </div>
+    <div class="wrap footer-legal">
+        <p>© 2026 {{ shop.legal_name }}. ИНН {{ shop.inn }}, ОГРНИП {{ shop.ogrnip }}. Все права защищены.</p>
+        <p>Сайт и его программный код охраняются авторским правом. Свидетельство о регистрации программы для ЭВМ № {{ shop.software_cert }}, патент № {{ shop.patent }}.</p>
+        <p>Apple, iPhone, iPad, Mac и AirPods — товарные знаки Apple Inc. Салон не является официальным представителем Apple.</p>
+        <p class="demo">{{ shop.demo_notice }}</p>
+    </div>
+</footer>
+
+<div class="cookie" id="cookie" hidden>
+    <span>Сайт использует cookie, чтобы хранить корзину и вход в кабинет. <a href="{% url 'salon:legal' %}#privacy">Подробнее</a></span>
+    <button class="btn btn-primary" type="button" id="cookie-ok">Понятно</button>
+</div>
+{% endwith %}
+<script src="{% static 'js/site.js' %}"></script>
 </body>
 </html>
