@@ -8,7 +8,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download DB
-        run: curl -H "Authorization: Token ${{ secrets.PA_API_TOKEN }}" -o db_backup.sqlite3 "https://www.pythonanywhere.com/api/v0/user/arimaop/files/path/home/arimaop/infoflow/db.sqlite3"
+        run: |
+          curl -H "Authorization: Token ${{ secrets.PA_API_TOKEN }}" \
+               -o db_backup.sqlite3 \
+               "https://www.pythonanywhere.com/api/v0/user/arimaop/files/path/home/arimaop/infoflow/db.sqlite3"
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
